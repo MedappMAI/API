@@ -8,16 +8,16 @@ from medapp.db import get_session
 
 from .models import Object, ObjectClass
 
-router = APIRouter(prefix="/interaction", tags=["interaction"])
+router = APIRouter(prefix="/object", tags=["object"])
 
 
-@router.get("/all-objects", status_code=200)
+@router.get("/all", status_code=200)
 def all_objects(*, session: Annotated[Session, Depends(get_session)]) -> Sequence[Object]:
     statement = select(Object)
     return session.exec(statement).all()
 
 
-@router.get("/object-class/", status_code=200)
+@router.get("/class/", status_code=200)
 def object_class(
     *, session: Annotated[Session, Depends(get_session)], object_id: int
 ) -> Sequence[Object]:
