@@ -5,7 +5,7 @@ from fastapi import APIRouter, FastAPI
 
 from medapp import __version__
 from medapp.config import get_settings
-from medapp.interactions import router as interactions
+from medapp.object import router as object
 
 from .db import create_db_and_tables
 
@@ -18,7 +18,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 def configure_routers() -> APIRouter:
     api_router = APIRouter()
-    api_router.include_router(interactions.router)
+    api_router.include_router(object.router)
     return api_router
 
 
