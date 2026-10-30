@@ -3,10 +3,11 @@ from collections.abc import Iterator
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, SQLModel, create_engine
 
+from medapp.config import get_settings
+
 
 def configure_engine() -> Engine:
-    sqlite_file_name = "interactions.db"
-    sqlite_url = f"sqlite:///{sqlite_file_name}"
+    sqlite_url = f"sqlite:///{get_settings().db_path}"
 
     connect_args = {"check_same_thread": False}
     return create_engine(sqlite_url, connect_args=connect_args)

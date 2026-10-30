@@ -5,10 +5,9 @@ from fastapi import APIRouter, FastAPI
 
 from medapp import __version__
 from medapp.config import get_settings
+from medapp.db import create_db_and_tables
 from medapp.interaction import router as interaction
 from medapp.object import router as object
-
-from .db import create_db_and_tables
 
 
 @asynccontextmanager
