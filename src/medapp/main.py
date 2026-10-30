@@ -1,28 +1,47 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import APIRouter, FastAPI
 
 from medapp import __version__
 from medapp.config import get_settings
-from medapp.interactions import router as interactions
+from medapp.db import create_db_and_tables
+from medapp.interaction import router as interaction
+from medapp.object import router as object
 
 
-def get_api_router() -> APIRouter:
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    create_db_and_tables()
+    yield
+
+
+def configure_routers() -> APIRouter:
     api_router = APIRouter()
-    api_router.include_router(interactions.router)
+    api_router.include_router(object.router)
+    api_router.include_router(interaction.router)
     return api_router
 
 
-def create_app() -> FastAPI:
+def configure_app() -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title=settings.app_name, version=__version__, debug=settings.debug)
-    app.include_router(get_api_router(), prefix=settings.api_prefix)
+    app = FastAPI(
+        title=settings.app_name, version=__version__, debug=settings.debug, lifespan=lifespan
+    )
+    app.include_router(configure_routers(), prefix=settings.api_prefix)
     return app
 
 
-app = create_app()
+app = configure_app()
 
 
 def run() -> None:
     import uvicorn
 
     settings = get_settings()
-    uvicorn.run("medapp.main:app", host=settings.host, port=settings.port, reload=settings.debug)
+    uvicorn.run(
+        "medapp.main:app",
+        host=settings.host,
+        port=settings.port,
+        reload=settings.debug,
+    )
