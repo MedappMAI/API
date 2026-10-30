@@ -12,5 +12,5 @@ class Interaction(SQLModel, table=True):
 class InteractionObject(SQLModel, table=True):
     __tablename__ = "interactions_objects"
 
-    interaction_id: int = Field(foreign_key="interactions.id", primary_key=True)
     object_id: int = Field(foreign_key="objects.id", primary_key=True)
+    interaction_id: int = Field(foreign_key="interactions.id", primary_key=True)

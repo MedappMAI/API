@@ -8,7 +8,7 @@ from medapp.db import get_session
 from medapp.object.models import Object
 
 from .models import Interaction, InteractionObject
-from .service import ObjectsNotFoundError, find_matches
+from .service import InteractionMatch, ObjectsNotFoundError, find_matches
 
 router = APIRouter(prefix="/interaction", tags=["interaction"])
 
@@ -24,7 +24,7 @@ def check(
     *,
     session: Annotated[Session, Depends(get_session)],
     objects: Annotated[list[str], Query(min_length=2)],
-) -> dict[int, list[Object]]:
+) -> list[InteractionMatch]:
     try:
         return find_matches(session=session, substances=objects)
     except ObjectsNotFoundError as e:
