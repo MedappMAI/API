@@ -1,19 +1,30 @@
 from collections import defaultdict
 from collections.abc import Iterable
+from itertools import combinations
 
-from sqlalchemy.orm import aliased
-from sqlmodel import Session, SQLModel, col, select
+from sqlmodel import Session, SQLModel, col, func, select
 
 from medapp.interaction.models import Interaction, InteractionObject
 from medapp.object.models import Object, ObjectClass
 
-ObjectContext = dict[int, dict[int, list[Interaction]]]
+
+class ObjectRead(SQLModel):
+    id: int
+    name: str
+    type: str
 
 
-class InteractionMatch(SQLModel):  # DTO Object
-    first_object_id: int
-    second_object_id: int
+class InteractionMatch(SQLModel):
+    """A dangerous combination of two requested objects."""
+
+    first_object: ObjectRead
+    second_object: ObjectRead
     interaction: Interaction
+    participants: list[ObjectRead]
+
+
+class CheckResult(SQLModel):
+    interactions: list[InteractionMatch]
 
 
 class ObjectsNotFoundError(Exception):
@@ -23,54 +34,47 @@ class ObjectsNotFoundError(Exception):
         super().__init__(f"Objects not found: {self.missing_names}")
 
 
+def to_read(obj: Object) -> ObjectRead:
+    assert obj.id is not None
+    return ObjectRead(id=obj.id, name=obj.name, type=obj.type)
+
+
 def get_objects(*, session: Session, objects_names: list[str]) -> list[Object]:
-    statement = select(Object).where(col(Object.name).in_(objects_names))
-    objects = list(session.exec(statement).all())
+    """Case-insensitive lookup; result keeps the order of the request, without duplicates."""
+    requested = {name.strip().casefold(): name for name in objects_names}
 
-    missing_names = set(objects_names) - {obj.name for obj in objects}
-    if missing_names:
-        raise ObjectsNotFoundError(missing_names)
+    statement = select(Object).where(func.casefold(Object.name).in_(requested.keys()))
+    by_name: dict[str, list[Object]] = defaultdict(list)
+    for obj in session.exec(statement).all():
+        by_name[obj.name.casefold()].append(obj)
 
-    return objects
+    missing = [original for key, original in requested.items() if key not in by_name]
+    if missing:
+        raise ObjectsNotFoundError(missing)
 
-
-def get_interactions(*, session: Session, object_id: int) -> list[Interaction]:
-    statement = (
-        select(Interaction)
-        .join(InteractionObject, col(InteractionObject.interaction_id) == col(Interaction.id))
-        .where(col(InteractionObject.object_id) == object_id)
-    )
-    return list(session.exec(statement).all())
+    return [obj for key in requested for obj in by_name[key]]
 
 
-def get_object_context(*, session: Session, objects: list[Object]) -> ObjectContext:
-    Class = aliased(Object)
-    statement = (
-        select(ObjectClass.object_id, Class)
-        .join(Class, col(Class.id) == col(ObjectClass.class_id))
-        .where(col(ObjectClass.object_id).in_([obj.id for obj in objects]))
-    )
-
-    result: ObjectContext = defaultdict(dict)
-    for object_id, object_class in session.exec(statement).all():
-        assert object_class.id is not None
-        result[object_id][object_class.id] = get_interactions(
-            session=session, object_id=object_class.id
-        )
-
+def get_object_keys(*, session: Session, objects: list[Object]) -> dict[int, set[int]]:
+    """Each object maps to itself plus all classes it belongs to."""
+    keys: dict[int, set[int]] = {}
     for obj in objects:
         assert obj.id is not None
-        result[obj.id][obj.id] = get_interactions(session=session, object_id=obj.id)
+        keys[obj.id] = {obj.id}
 
-    return result
+    statement = select(ObjectClass).where(col(ObjectClass.object_id).in_(keys.keys()))
+    for row in session.exec(statement).all():
+        keys[row.object_id].add(row.class_id)
+
+    return keys
 
 
-def get_interaction_participants(
-    *, session: Session, interaction_ids: Iterable[int]
-) -> dict[int, set[int]]:
-    statement = select(InteractionObject).where(
-        col(InteractionObject.interaction_id).in_(list(interaction_ids))
+def get_participants(*, session: Session, object_ids: Iterable[int]) -> dict[int, set[int]]:
+    """All participants of every interaction that involves at least one of object_ids."""
+    related = select(InteractionObject.interaction_id).where(
+        col(InteractionObject.object_id).in_(list(object_ids))
     )
+    statement = select(InteractionObject).where(col(InteractionObject.interaction_id).in_(related))
 
     participants: dict[int, set[int]] = defaultdict(set)
     for row in session.exec(statement).all():
@@ -78,46 +82,50 @@ def get_interaction_participants(
     return participants
 
 
-def unique_interactions(object_context: ObjectContext) -> dict[int, Interaction]:
-    result: dict[int, Interaction] = {}
-    for context in object_context.values():
-        for interactions in context.values():
-            for interaction in interactions:
-                assert interaction.id is not None
-                result[interaction.id] = interaction
-    return result
+def is_triggered(members: set[int], first_keys: set[int], second_keys: set[int]) -> bool:
+    """
+    The pair triggers the interaction when both objects contribute to it and together
+    they cover all its participants. A single-participant interaction (e.g. a class)
+    means two different members of that participant are dangerous together.
+    """
+    first_side = members & first_keys
+    second_side = members & second_keys
+    return bool(first_side) and bool(second_side) and members <= first_side | second_side
 
 
-def match_interactions(
-    object_context: ObjectContext, participants: dict[int, set[int]]
-) -> list[InteractionMatch]:
-    matches: list[InteractionMatch] = []
-    items = list(object_context.items())
-
-    for i, (first_id, first_context) in enumerate(items):
-        first_interactions = unique_interactions({first_id: first_context})
-
-        for second_id, second_context in items[i + 1 :]:
-            for interaction_id, interaction in first_interactions.items():
-                members = participants.get(interaction_id, set())
-                first_side = members & first_context.keys()
-                second_side = members & second_context.keys()
-                if any(a != b for a in first_side for b in second_side):
-                    matches.append(
-                        InteractionMatch(
-                            first_object_id=first_id,
-                            second_object_id=second_id,
-                            interaction=interaction,
-                        )
-                    )
-
-    return matches
-
-
-def find_matches(*, session: Session, substances: list[str]) -> list[InteractionMatch]:
+def find_matches(*, session: Session, substances: list[str]) -> CheckResult:
     objects = get_objects(session=session, objects_names=substances)
-    object_context = get_object_context(session=session, objects=objects)
-    participants = get_interaction_participants(
-        session=session, interaction_ids=unique_interactions(object_context).keys()
-    )
-    return match_interactions(object_context, participants)
+    if len(objects) < 2:
+        return CheckResult(interactions=[])
+
+    keys = get_object_keys(session=session, objects=objects)
+    all_keys = set().union(*keys.values())
+    participants = get_participants(session=session, object_ids=all_keys)
+
+    interactions = {
+        interaction.id: interaction
+        for interaction in session.exec(
+            select(Interaction).where(col(Interaction.id).in_(participants.keys()))
+        ).all()
+    }
+    member_ids = set().union(*participants.values()) if participants else set()
+    members = {
+        obj.id: to_read(obj)
+        for obj in session.exec(select(Object).where(col(Object.id).in_(member_ids))).all()
+    }
+
+    matches: list[InteractionMatch] = []
+    for first, second in combinations(objects, 2):
+        assert first.id is not None and second.id is not None
+        for interaction_id, interaction_members in sorted(participants.items()):
+            if is_triggered(interaction_members, keys[first.id], keys[second.id]):
+                matches.append(
+                    InteractionMatch(
+                        first_object=to_read(first),
+                        second_object=to_read(second),
+                        interaction=interactions[interaction_id],
+                        participants=[members[i] for i in sorted(interaction_members)],
+                    )
+                )
+
+    return CheckResult(interactions=matches)

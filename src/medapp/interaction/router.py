@@ -8,7 +8,7 @@ from medapp.db import get_session
 from medapp.object.models import Object
 
 from .models import Interaction, InteractionObject
-from .service import InteractionMatch, ObjectsNotFoundError, find_matches
+from .service import CheckResult, ObjectsNotFoundError, find_matches
 
 router = APIRouter(prefix="/interaction", tags=["interaction"])
 
@@ -19,12 +19,12 @@ def all_interactions(*, session: Annotated[Session, Depends(get_session)]) -> Se
     return session.exec(statement).all()
 
 
-@router.get("/check/", status_code=200)
+@router.get("/check", status_code=200)
 def check(
     *,
     session: Annotated[Session, Depends(get_session)],
-    objects: Annotated[list[str], Query(min_length=2)],
-) -> list[InteractionMatch]:
+    objects: Annotated[list[str], Query(min_length=1)],
+) -> CheckResult:
     try:
         return find_matches(session=session, substances=objects)
     except ObjectsNotFoundError as e:
