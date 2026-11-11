@@ -13,6 +13,20 @@ uv run fastapi dev src/medapp/main.py   # dev-сервер с автоперез
 
 Документация API: http://127.0.0.1:8000/docs
 
+## Docker
+
+```bash
+mkdir -p data && cp interactions.db data/   # БД монтируется в контейнер из ./data
+```
+
+| Режим | Команда | Что происходит |
+|-------|---------|----------------|
+| Разработка | `docker compose up -d --build` | `compose.yaml` + `compose.override.yaml`: `./src` смонтирован, `--reload` |
+| Сервер (prod) | `docker compose -f compose.yaml up -d --build` | только `compose.yaml`: код из образа, без reload, пользователь `app` |
+
+API: http://127.0.0.1:8000/docs (порт хоста меняется через `MEDAPP_PUBLISHED_PORT`).
+Зависимости (`pyproject.toml`, `uv.lock`) меняются только через пересборку: `--build`.
+
 ## Команды
 
 | Задача        | Команда                              |

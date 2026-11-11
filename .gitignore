@@ -19,3 +19,6 @@ htmlcov/
 
 # Database
 interactions.db
+
+# Docker data volume
+data/
