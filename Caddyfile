@@ -1,0 +1,16 @@
+{
+    email {$EMAIL}
+}
+
+{$API_DOMAIN} {
+    encode gzip
+
+    header {
+        Strict-Transport-Security "max-age=63072000"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        -Server
+    }
+
+    reverse_proxy api:8000
+}

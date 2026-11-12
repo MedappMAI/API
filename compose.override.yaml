@@ -8,8 +8,21 @@ services:
       WATCHFILES_FORCE_POLLING: "true"
       # don't litter src/ with __pycache__ from the container
       PYTHONDONTWRITEBYTECODE: "1"
+    ports:
+      - "${MEDAPP_PUBLISHED_PORT:-8000}:8000"
     volumes:
       # Project code: edits on the host are visible in the container immediately
       - ./src:/app/src
     # --reload restarts the server when files in /app/src change
-    command: ["uvicorn", "medapp.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "/app/src"]
+    command:
+      [
+        "uvicorn",
+        "medapp.main:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8000",
+        "--reload",
+        "--reload-dir",
+        "/app/src",
+      ]
