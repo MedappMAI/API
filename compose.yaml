@@ -16,8 +16,38 @@ services:
       MEDAPP_PORT: 8000
       MEDAPP_DB_PATH: /data/interactions.db
       MEDAPP_DEBUG: "false"
-    ports:
-      - "${MEDAPP_PUBLISHED_PORT:-8000}:8000"
     volumes:
       # SQLite database lives here; put interactions.db into ./data
       - ./data:/data
+    networks:
+      - web
+
+  caddy:
+    image: caddy:2-alpine
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+    restart: unless-stopped
+
+    ports:
+      - "80:80"
+      - "443:443"
+
+    environment:
+      - API_DOMAIN=${API_DOMAIN}
+      - EMAIL=${EMAIL}
+
+    depends_on:
+      - api
+    networks:
+      - web
+
+volumes:
+  caddy_data:
+  caddy_config:
+
+networks:
+  web:
+    driver: bridge
