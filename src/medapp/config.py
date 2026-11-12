@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     app_name: str = "medapp"
     db_path: Path = PROJECT_ROOT / "interactions.db"
     debug: bool = False
-    api_prefix: str = "/api/v1"
+    api_prefix: str = "/v1"
     host: str = "127.0.0.1"
     port: int = 8000
 
