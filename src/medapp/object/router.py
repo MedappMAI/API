@@ -27,3 +27,10 @@ def object_class(
         .where(ObjectClass.object_id == object_id)
     )
     return session.exec(statement).all()
+
+
+@router.get("", status_code=200)
+def get_own_object(*, session: Annotated[Session, Depends(get_session)], object_id: int) -> Object:
+    statement = select(Object).where(Object.id == object_id)
+
+    return session.exec(statement).one()

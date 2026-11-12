@@ -45,3 +45,12 @@ def interaction_objects(
         .distinct()
     )
     return session.exec(statement).all()
+
+
+@router.get("")
+def get_own_interaction(
+    *, session: Annotated[Session, Depends(get_session)], interaction_id: int
+) -> Interaction:
+    statement = select(Interaction).where(Interaction.id == interaction_id)
+
+    return session.exec(statement).one()
