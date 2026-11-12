@@ -1,0 +1,53 @@
+# Base / production configuration.
+# On the server run: docker compose -f compose.yaml up -d
+# (locally, compose.override.yaml is merged on top automatically)
+services:
+  api:
+    build: .
+    image: medapp:latest
+    container_name: medapp-api
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Container-specific overrides (take precedence over .env)
+      MEDAPP_HOST: 0.0.0.0
+      MEDAPP_PORT: 8000
+      MEDAPP_DB_PATH: /data/interactions.db
+      MEDAPP_DEBUG: "false"
+    volumes:
+      # SQLite database lives here; put interactions.db into ./data
+      - ./data:/data
+    networks:
+      - web
+
+  caddy:
+    image: caddy:2-alpine
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+    restart: unless-stopped
+
+    ports:
+      - "80:80"
+      - "443:443"
+
+    environment:
+      - API_DOMAIN=${API_DOMAIN}
+      - EMAIL=${EMAIL}
+
+    depends_on:
+      - api
+    networks:
+      - web
+
+volumes:
+  caddy_data:
+  caddy_config:
+
+networks:
+  web:
+    driver: bridge
