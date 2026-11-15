@@ -18,18 +18,12 @@ ICD10Code = Annotated[
 class DrugItem(BaseModel):
     """One drug the patient takes or the doctor is about to prescribe.
 
-    Exactly one of `product_id`, `substance_id`, `text` must be set:
+    Exactly one of `substance_id`, `text` must be set:
     they are three ways to say which drug is meant, from most to least precise.
     """
 
     model_config = ConfigDict(extra="forbid")
 
-    product_id: int | None = Field(
-        None,
-        gt=0,
-        description="ID of a trade product (e.g. 'Нурофен 200 мг') picked from autocomplete. "
-        "Most precise: composition is known, including combination products.",
-    )
     substance_id: int | None = Field(
         None,
         gt=0,
@@ -43,26 +37,15 @@ class DrugItem(BaseModel):
         description="Free text when nothing was picked, e.g. 'нурофен 200'. "
         "If it can't be recognized, it is returned in `unmapped`.",
     )
-    route: Literal["oral", "topical", "iv"] | None = Field(
-        None,
-        description="Route of administration. Topical forms act mostly locally, so systemic "
-        "interactions may be downgraded. Empty = unknown, treated as systemic.",
-    )
-    daily_dose_mg: float | None = Field(
-        None,
-        gt=0,
-        description="Daily dose in mg. Optional; used later for dose-dependent rules "
-        "and summing duplicates.",
-    )
 
     @model_validator(mode="after")
     def exactly_one_identifier(self) -> "DrugItem":
         """Reject items with zero or several identifiers."""
         if self.text is not None:
             self.text = self.text.strip()
-        given = [self.product_id is not None, self.substance_id is not None, bool(self.text)]
+        given = [self.substance_id is not None, bool(self.text)]
         if sum(given) != 1:
-            raise ValueError("set exactly one of product_id, substance_id, text")
+            raise ValueError("set exactly one of substance_id, text")
         return self
 
 
@@ -145,9 +128,8 @@ class CheckRequest(BaseModel):
         json_schema_extra={
             "example": {
                 "items": [
-                    {"product_id": 12},
                     {"substance_id": 1},
-                    {"text": "кларитромицин 500", "route": "oral"},
+                    {"text": "кларитромицин 500"},
                 ],
                 "patient": {
                     "age_years": 78,

@@ -75,7 +75,6 @@ async def test_unmapped_items_do_not_fail_request(client: AsyncClient) -> None:
         client,
         {
             "items": [
-                {"product_id": 12},
                 {"substance_id": 999},
                 {"substance_id": 7},  # a disease, not a drug
                 {"text": "нурофен 200"},
@@ -89,7 +88,6 @@ async def test_unmapped_items_do_not_fail_request(client: AsyncClient) -> None:
         "items[0]",
         "items[1]",
         "items[2]",
-        "items[3]",
     ]
     assert interaction_ids(result) == [3]
 

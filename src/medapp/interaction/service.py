@@ -188,16 +188,7 @@ def resolve_drugs(*, session: Session, req: CheckRequest) -> tuple[list[Object],
 
     for index, item in enumerate(req.items):
         field = f"items[{index}]"
-        if item.product_id is not None:
-            # There is no products table yet, so a product can't be expanded into substances.
-            unmapped.append(
-                Unmapped(
-                    field=field,
-                    value=str(item.product_id),
-                    reason="trade products are not supported yet",
-                )
-            )
-        elif item.substance_id is not None:
+        if item.substance_id is not None:
             obj = session.get(Object, item.substance_id)
             if obj is None or obj.type != DRUG_TYPE:
                 unmapped.append(
@@ -330,7 +321,7 @@ def check_with_context(*, session: Session, req: CheckRequest) -> PatientCheckRe
     instead of failing the whole request.
 
     Patient parameters (eGFR, potassium, QTc, age, pregnancy, ...) work only through
-    `patient_rules` rows. Not used yet: route, daily_dose_mg.
+    `patient_rules` rows.
     """
     drugs, unmapped = resolve_drugs(session=session, req=req)
 
