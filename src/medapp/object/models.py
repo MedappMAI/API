@@ -2,11 +2,13 @@ from sqlmodel import Field, SQLModel
 
 
 class Object(SQLModel, table=True):
+    """Запись справочника, например действующее вещество, класс или диагноз."""
+
     __tablename__ = "objects"
 
-    id: int | None = Field(default=None, primary_key=True)
-    name: str
-    type: str
+    id: int | None = Field(default=None, primary_key=True, description="Идентификатор объекта.")
+    name: str = Field(description="Название объекта или код диагноза по МКБ-10.")
+    type: str = Field(description="Тип объекта, например `substance`, `class` или `disease`.")
 
 
 class ObjectClass(SQLModel, table=True):

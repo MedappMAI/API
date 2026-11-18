@@ -2,11 +2,15 @@ from sqlmodel import Field, SQLModel
 
 
 class Interaction(SQLModel, table=True):
+    """Запись справочника о взаимодействии объектов."""
+
     __tablename__ = "interactions"
 
-    id: int | None = Field(default=None, primary_key=True)
-    comment: str
-    level: str
+    id: int | None = Field(
+        default=None, primary_key=True, description="Идентификатор взаимодействия."
+    )
+    comment: str = Field(description="Комментарий к взаимодействию.")
+    level: str = Field(description="Уровень значимости взаимодействия.")
 
 
 class InteractionObject(SQLModel, table=True):
@@ -26,7 +30,7 @@ class PatientRule(SQLModel, table=True):
     __tablename__ = "patient_rules"
 
     id: int | None = Field(default=None, primary_key=True)
-    parameter: str  # a Patient field: egfr, potassium_mmol, qtc_ms, age_years, pregnant, ...
+    parameter: str  # a Patient field: egfr or potassium_mmol
     operator: str  # lt | le | gt | ge | eq
     value: str  # compared as number, bool ('1'/'true') or text, depending on the parameter
     object_id: int = Field(foreign_key="objects.id")

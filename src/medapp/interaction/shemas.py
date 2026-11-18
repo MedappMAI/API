@@ -1,8 +1,8 @@
-"""Request schemas for POST /v1/interaction/check (medapp drug interaction checker).
+"""Схемы проверки лекарственных взаимодействий через POST /interaction/check.
 
-Field descriptions are shown in Swagger (/docs) via Field(description=...).
-`None` in any optional field means "unknown": rules that need it are skipped.
-Never replace None with a default like 0 or False.
+Описания полей отображаются в Swagger (/docs).
+Значение `null` в необязательном поле означает, что данные неизвестны.
+Правила, которым нужны эти данные, пропускаются.
 """
 
 from typing import Annotated, Literal
@@ -16,43 +16,25 @@ ICD10Code = Annotated[
 
 
 class DrugItem(BaseModel):
-    """One drug the patient takes or the doctor is about to prescribe.
+    """Один препарат, который пациент принимает или врач планирует назначить.
 
-    Exactly one of `product_id`, `substance_id`, `text` must be set:
-    they are three ways to say which drug is meant, from most to least precise.
+    Укажите ровно одно поле из двух: `substance_id` или `text`.
     """
 
     model_config = ConfigDict(extra="forbid")
 
-    product_id: int | None = Field(
-        None,
-        gt=0,
-        description="ID of a trade product (e.g. 'Нурофен 200 мг') picked from autocomplete. "
-        "Most precise: composition is known, including combination products.",
-    )
     substance_id: int | None = Field(
         None,
         gt=0,
-        description="ID of an active substance (INN, e.g. 'ибупрофен') "
-        "when prescribed without a brand.",
+        description="Идентификатор действующего вещества (МНН, например «ибупрофен») "
+        "при назначении без указания торгового наименования.",
     )
     text: str | None = Field(
         None,
         min_length=1,
         max_length=200,
-        description="Free text when nothing was picked, e.g. 'нурофен 200'. "
-        "If it can't be recognized, it is returned in `unmapped`.",
-    )
-    route: Literal["oral", "topical", "iv"] | None = Field(
-        None,
-        description="Route of administration. Topical forms act mostly locally, so systemic "
-        "interactions may be downgraded. Empty = unknown, treated as systemic.",
-    )
-    daily_dose_mg: float | None = Field(
-        None,
-        gt=0,
-        description="Daily dose in mg. Optional; used later for dose-dependent rules "
-        "and summing duplicates.",
+        description="Название в свободной форме, например «нурофен 200». "
+        "Если название не распознано, оно возвращается в `unmapped`.",
     )
 
     @model_validator(mode="after")
@@ -60,84 +42,39 @@ class DrugItem(BaseModel):
         """Reject items with zero or several identifiers."""
         if self.text is not None:
             self.text = self.text.strip()
-        given = [self.product_id is not None, self.substance_id is not None, bool(self.text)]
+        given = [self.substance_id is not None, bool(self.text)]
         if sum(given) != 1:
-            raise ValueError("set exactly one of product_id, substance_id, text")
+            raise ValueError("set exactly one of substance_id, text")
         return self
 
 
 class Patient(BaseModel):
-    """Clinical context of the patient. All fields are optional.
+    """Клинические данные пациента. Все поля необязательны.
 
-    Contains no personal identifiers (name, birth date, passport, policy):
-    the service does not need them and must not receive them.
+    Передавайте только перечисленные клинические данные. Имя, дата рождения,
+    паспортные данные и номер полиса не требуются.
     """
 
     model_config = ConfigDict(extra="forbid")
-
-    age_years: int | None = Field(
-        None,
-        ge=0,
-        le=130,
-        description="Age in years. Older patients have higher bleeding and CNS risks.",
-    )
-    sex: Literal["M", "F"] | None = Field(
-        None,
-        description="Sex. Affects QT-arrhythmia risk and pregnancy-related rules.",
-    )
-    weight_kg: float | None = Field(
-        None,
-        gt=0,
-        le=400,
-        description="Body weight in kg. For dose checks and kidney function estimates.",
-    )
-    egfr: float | None = Field(
-        None,
-        ge=0,
-        le=200,
-        description="Kidney function, eGFR in ml/min/1.73 m². Low values mean slower drug "
-        "elimination and higher hyperkalemia risk.",
-    )
-    potassium_mmol: float | None = Field(
-        None,
-        ge=1,
-        le=10,
-        description="Blood potassium, mmol/L. Low raises QT risk; high makes "
-        "potassium-raising combinations more dangerous.",
-    )
-    qtc_ms: int | None = Field(
-        None,
-        ge=200,
-        le=800,
-        description="QTc interval from ECG, ms. If already long, QT-prolonging drugs are riskier.",
-    )
-    pregnant: bool | None = Field(
-        None,
-        description="Pregnancy. Triggers alerts for drugs contraindicated in pregnancy.",
-    )
-    breastfeeding: bool | None = Field(
-        None,
-        description="Breastfeeding. Triggers alerts for drugs not compatible with lactation.",
-    )
     icd10: list[ICD10Code] = Field(
         default_factory=list,
         max_length=50,
-        description="Diagnoses as ICD-10 codes, e.g. ['I50', 'E11.9']. "
-        "Used for drug-disease rules (e.g. NSAIDs in heart failure).",
+        description="Коды диагнозов по МКБ-10, например I50 и E11.9. "
+        "Используются для проверки совместимости препаратов с диагнозами.",
     )
     allergies: list[str] = Field(
         default_factory=list,
         max_length=50,
-        description="Substances the patient is allergic to. Normalized like `text` "
-        "and matched against drug ingredients.",
+        description="Вещества, на которые у пациента есть аллергия. Названия нормализуются "
+        "так же, как `text`, и сопоставляются с препаратами.",
     )
 
 
 class CheckRequest(BaseModel):
-    """Body of POST /v1/interaction/check: drugs to check and optional patient context.
+    """Препараты для проверки и необязательные клинические данные пациента.
 
-    Every pair of drugs in `items` is checked. Without `patient`,
-    only drug-drug checks run; patient rules are skipped.
+    В `items` проверяется каждая пара препаратов. Если `patient` не передан,
+    проверяются только взаимодействия между препаратами.
     """
 
     model_config = ConfigDict(
@@ -145,13 +82,10 @@ class CheckRequest(BaseModel):
         json_schema_extra={
             "example": {
                 "items": [
-                    {"product_id": 12},
                     {"substance_id": 1},
-                    {"text": "кларитромицин 500", "route": "oral"},
+                    {"text": "кларитромицин 500"},
                 ],
                 "patient": {
-                    "age_years": 78,
-                    "sex": "F",
                     "egfr": 38,
                     "potassium_mmol": 3.4,
                     "icd10": ["I48", "E11.9"],
@@ -164,11 +98,11 @@ class CheckRequest(BaseModel):
         ...,
         min_length=1,
         max_length=50,
-        description="Drugs to check, 1-50. N drugs give N*(N-1)/2 pairs.",
+        description="Список из 1–50 препаратов. Для N препаратов проверяется N × (N − 1) / 2 пар.",
     )
     patient: Patient | None = Field(
         None,
-        description="Clinical context. Optional; without it only drug-drug checks run.",
+        description="Клинические данные. Если поле пропущено, проверяются только пары препаратов.",
     )
 
 
@@ -176,59 +110,67 @@ class CheckRequest(BaseModel):
 
 
 class ObjectRead(BaseModel):
-    id: int
-    name: str
-    type: str
+    """Объект справочника в результате проверки."""
+
+    id: int = Field(description="Идентификатор объекта.")
+    name: str = Field(description="Название объекта или код диагноза по МКБ-10.")
+    type: str = Field(description="Тип объекта, например `substance`, `class` или `disease`.")
 
 
 class InteractionRead(BaseModel):
-    id: int
-    comment: str
-    level: str
+    """Запись справочника о найденном взаимодействии."""
+
+    id: int = Field(description="Идентификатор взаимодействия.")
+    comment: str = Field(description="Комментарий к взаимодействию.")
+    level: str = Field(description="Уровень значимости взаимодействия.")
 
 
 class InteractionMatch(BaseModel):
-    """A dangerous combination of two objects (drug + drug or drug + disease)."""
+    """Найденное взаимодействие между двумя препаратами или между препаратом и диагнозом."""
 
     kind: Literal["drug-drug", "drug-disease"] = Field(
         "drug-drug",
-        description="'drug-drug' for two drugs, 'drug-disease' when `second_object` "
-        "is one of the patient's diagnoses.",
+        description="`drug-drug` — взаимодействие двух препаратов. При `drug-disease` "
+        "в `second_object` указан диагноз пациента.",
     )
-    first_object: ObjectRead
-    second_object: ObjectRead
-    interaction: InteractionRead
-    participants: list[ObjectRead]
+    first_object: ObjectRead = Field(description="Первый объект проверенной пары.")
+    second_object: ObjectRead = Field(description="Второй объект проверенной пары.")
+    interaction: InteractionRead = Field(description="Найденное взаимодействие.")
+    participants: list[ObjectRead] = Field(
+        description="Объекты справочника, участвующие во взаимодействии."
+    )
     patient_reasons: list[str] = Field(
         default_factory=list,
-        description="For 'drug-disease': why the patient has this condition, "
-        "e.g. ['icd10 N18.5', 'egfr 38.0 < 60'].",
+        description="Для `drug-disease` — данные, по которым выявлено состояние пациента, "
+        "например `icd10 N18.5` или `egfr 38.0 < 60`.",
     )
 
 
 class CheckResult(BaseModel):
-    interactions: list[InteractionMatch]
+    """Результат проверки по названиям объектов."""
+
+    interactions: list[InteractionMatch] = Field(description="Найденные взаимодействия.")
 
 
 class AllergyAlert(BaseModel):
-    """A drug that is, or belongs to the class of, a substance the patient is allergic to."""
+    """Совпадение препарата с аллергеном пациента или его классом."""
 
-    drug: ObjectRead
-    allergen: ObjectRead
+    drug: ObjectRead = Field(description="Препарат, по которому выдано предупреждение.")
+    allergen: ObjectRead = Field(description="Найденный аллерген или класс веществ.")
 
 
 class Unmapped(BaseModel):
-    """Input that could not be matched to the database and was left out of the checks."""
+    """Входное значение, которое не удалось сопоставить с базой данных и проверить."""
 
-    field: str = Field(description="Where the value came from, e.g. 'items[2]'.")
-    value: str
-    reason: str
+    field: str = Field(description="Путь к полю запроса, например `items[2]`.")
+    value: str = Field(description="Значение, которое не удалось сопоставить со справочником.")
+    reason: str = Field(description="Причина, по которой значение не удалось распознать.")
 
 
 class PatientCheckResult(BaseModel):
-    """Body of the POST /check response."""
+    """Результаты проверки препаратов с учётом данных пациента."""
 
-    drugs: list[ObjectRead] = Field(description="Recognized drugs that were checked.")
-    interactions: list[InteractionMatch]
-    allergy_alerts: list[AllergyAlert]
-    unmapped: list[Unmapped]
+    drugs: list[ObjectRead] = Field(description="Распознанные препараты, которые были проверены.")
+    interactions: list[InteractionMatch] = Field(description="Найденные взаимодействия.")
+    allergy_alerts: list[AllergyAlert] = Field(description="Предупреждения об аллергии.")
+    unmapped: list[Unmapped] = Field(description="Нераспознанные препараты и аллергены.")

@@ -7,9 +7,9 @@
 
 CREATE TABLE IF NOT EXISTS patient_rules (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    parameter  TEXT    NOT NULL,   -- Patient field: egfr, potassium_mmol, qtc_ms, age_years, pregnant, ...
+    parameter  TEXT    NOT NULL,   -- Patient field: egfr or potassium_mmol
     operator   TEXT    NOT NULL CHECK (operator IN ('lt', 'le', 'gt', 'ge', 'eq')),
-    value      TEXT    NOT NULL,   -- number, '1'/'0' for yes/no fields, or text (sex: 'M'/'F')
+    value      TEXT    NOT NULL,   -- numeric threshold stored as text
     object_id  INTEGER NOT NULL REFERENCES objects(id),
     comment    TEXT
 );
