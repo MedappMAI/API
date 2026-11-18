@@ -246,7 +246,6 @@ def resolve_conditions(
 
     - ICD-10 diagnoses. A code matches the same entry or its parent category:
       'E11.9' -> 'E11'; 'N18.5' -> 'N18.5' and 'N18'.
-    - `patient_rules` rows, e.g. egfr < 60 -> 'N18', potassium_mmol > 5.0 -> 'E87.5'.
     """
     conditions: dict[int, tuple[Object, list[str]]] = {}
 
@@ -320,8 +319,7 @@ def check_with_context(*, session: Session, req: CheckRequest) -> PatientCheckRe
     drug-disease (ICD-10) and allergies. Unrecognized input goes to `unmapped`
     instead of failing the whole request.
 
-    Patient parameters (eGFR, potassium, QTc, age, pregnancy, ...) work only through
-    `patient_rules` rows.
+    eGFR and potassium are evaluated using `patient_rules` rows.
     """
     drugs, unmapped = resolve_drugs(session=session, req=req)
 

@@ -30,7 +30,7 @@ class PatientRule(SQLModel, table=True):
     __tablename__ = "patient_rules"
 
     id: int | None = Field(default=None, primary_key=True)
-    parameter: str  # a Patient field: egfr, potassium_mmol, qtc_ms, age_years, pregnant, ...
+    parameter: str  # a Patient field: egfr or potassium_mmol
     operator: str  # lt | le | gt | ge | eq
     value: str  # compared as number, bool ('1'/'true') or text, depending on the parameter
     object_id: int = Field(foreign_key="objects.id")

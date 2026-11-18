@@ -56,49 +56,6 @@ class Patient(BaseModel):
     """
 
     model_config = ConfigDict(extra="forbid")
-
-    age_years: int | None = Field(
-        None,
-        ge=0,
-        le=130,
-        description="Возраст в годах.",
-    )
-    sex: Literal["M", "F"] | None = Field(
-        None,
-        description="Пол пациента (`M` — мужской, `F` — женский).",
-    )
-    weight_kg: float | None = Field(
-        None,
-        gt=0,
-        le=400,
-        description="Масса тела в килограммах.",
-    )
-    egfr: float | None = Field(
-        None,
-        ge=0,
-        le=200,
-        description="Расчётная скорость клубочковой фильтрации (рСКФ), мл/мин/1,73 м².",
-    )
-    potassium_mmol: float | None = Field(
-        None,
-        ge=1,
-        le=10,
-        description="Концентрация калия в крови, ммоль/л.",
-    )
-    qtc_ms: int | None = Field(
-        None,
-        ge=200,
-        le=800,
-        description="Корригированный интервал QT (QTc) по ЭКГ, мс.",
-    )
-    pregnant: bool | None = Field(
-        None,
-        description="Признак беременности.",
-    )
-    breastfeeding: bool | None = Field(
-        None,
-        description="Признак грудного вскармливания.",
-    )
     icd10: list[ICD10Code] = Field(
         default_factory=list,
         max_length=50,
@@ -129,8 +86,6 @@ class CheckRequest(BaseModel):
                     {"text": "кларитромицин 500"},
                 ],
                 "patient": {
-                    "age_years": 78,
-                    "sex": "F",
                     "egfr": 38,
                     "potassium_mmol": 3.4,
                     "icd10": ["I48", "E11.9"],
