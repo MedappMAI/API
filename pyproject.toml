@@ -53,6 +53,8 @@ ignore = ["B008"]  # Depends() в аргументах по умолчанию �
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
+# Русскоязычные описания Swagger содержат кириллицу и типографские знаки.
+"src/medapp/{main.py,interaction/models.py,interaction/router.py,interaction/shemas.py,object/models.py,object/router.py}" = ["RUF001", "RUF002"]
 
 [tool.ruff.format]
 quote-style = "double"

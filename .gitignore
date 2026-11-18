@@ -22,3 +22,6 @@ interactions.db
 
 # Docker data volume
 data/
+
+#Other files
+Makefile
