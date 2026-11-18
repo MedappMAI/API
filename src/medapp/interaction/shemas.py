@@ -86,9 +86,8 @@ class CheckRequest(BaseModel):
                     {"text": "кларитромицин 500"},
                 ],
                 "patient": {
-                    "egfr": 38,
-                    "potassium_mmol": 3.4,
-                    "icd10": ["I48", "E11.9"],
+                    "icd10": ["K25"],
+                    "allergies": ["НПВС"],
                 },
             }
         },
