@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Проверка взаимодействий · medapp</title>
+  <link rel="stylesheet" href="ui-assets/style.css">
+  <script src="ui-assets/app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="frame"><span class="brand">medapp</span><a href="docs">Документация API</a></div>
+  </header>
+  <main class="frame">
+    <h1>Проверка взаимодействий препаратов</h1>
+    <p class="intro">Введите названия препаратов. При необходимости добавьте диагнозы и аллергии.</p>
+    <form id="checker" action="__CHECK_URL__" data-catalog-url="__CATALOG_URL__" method="post">
+      <fieldset>
+        <legend>Препараты</legend>
+        <div id="drugs"></div>
+        <button id="add-drug" class="secondary" type="button">+ Добавить препарат</button>
+      </fieldset>
+      <details>
+        <summary>Данные пациента <span>необязательно</span></summary>
+        <div class="patient">
+          <label>Коды МКБ-10 <input id="icd10" placeholder="Например, K25, I10"></label>
+          <label>Аллергии <input id="allergies" placeholder="Например, НПВС"></label>
+          <p>Перечислите значения через запятую.</p>
+        </div>
+      </details>
+      <button id="submit" type="submit">Проверить взаимодействия</button>
+    </form>
+    <p id="status" role="status"></p>
+    <section id="results" aria-labelledby="results-title" hidden>
+      <h2 id="results-title" tabindex="-1">Результат проверки</h2>
+      <div id="result-content"></div>
+    </section>
+  </main>
+  <template id="drug-row">
+    <div class="drug-row">
+      <div class="drug-input">
+        <label>
+          <span></span>
+          <input type="text" maxlength="200" autocomplete="off" role="combobox"
+                 aria-autocomplete="list" aria-expanded="false" required>
+        </label>
+        <ul class="suggestions" role="listbox" hidden></ul>
+      </div>
+      <button class="secondary remove" type="button">Удалить</button>
+    </div>
+  </template>
+</body>
+</html>
