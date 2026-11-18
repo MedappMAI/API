@@ -1,47 +1,17 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Any
+from html import escape
+from pathlib import Path
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, Request
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 
 from medapp import __version__
 from medapp.config import get_settings
 from medapp.db import create_db_and_tables
 from medapp.interaction import router as interaction
 from medapp.object import router as object
-
-
-class MedApp(FastAPI):
-    def openapi(self) -> dict[str, Any]:
-        if self.openapi_schema is not None:
-            return self.openapi_schema
-        schema = super().openapi()
-        for path in schema["paths"].values():
-            for operation in path.values():
-                for response in operation.get("responses", {}).values():
-                    match response.get("description"):
-                        case "Successful Response":
-                            response["description"] = "Успешный ответ"
-                        case "Validation Error":
-                            response["description"] = "Ошибка проверки данных запроса"
-        schemas = schema.get("components", {}).get("schemas", {})
-        if "HTTPValidationError" in schemas:
-            error = schemas["HTTPValidationError"]
-            error["title"] = "Ошибки проверки запроса"
-            error["properties"]["detail"]["title"] = "Подробности"
-        if "ValidationError" in schemas:
-            error = schemas["ValidationError"]
-            error["title"] = "Ошибка проверки"
-            for field, title in {
-                "loc": "Место ошибки",
-                "msg": "Сообщение",
-                "type": "Тип ошибки",
-                "input": "Входное значение",
-                "ctx": "Контекст",
-            }.items():
-                if field in error["properties"]:
-                    error["properties"][field]["title"] = title
-        return schema
 
 
 @asynccontextmanager
@@ -59,7 +29,7 @@ def configure_routers() -> APIRouter:
 
 def configure_app() -> FastAPI:
     settings = get_settings()
-    app = MedApp(
+    app = FastAPI(
         title=settings.app_name,
         version=__version__,
         description="Справочник объектов и проверка лекарственных взаимодействий и аллергий.",
@@ -67,6 +37,18 @@ def configure_app() -> FastAPI:
         lifespan=lifespan,
     )
     app.include_router(configure_routers(), prefix=settings.api_prefix)
+    ui_directory = Path(__file__).with_name("ui")
+    index = (ui_directory / "index.html").read_text(encoding="utf-8")
+    app.mount("/ui-assets", StaticFiles(directory=ui_directory), name="ui-assets")
+
+    @app.get("/", response_class=HTMLResponse, include_in_schema=False)
+    def checker_ui(request: Request) -> str:
+        endpoint = request.url_for("check_with_patient").path
+        catalog = request.url_for("all_objects").path
+        return index.replace("__CHECK_URL__", escape(endpoint, quote=True)).replace(
+            "__CATALOG_URL__", escape(catalog, quote=True)
+        )
+
     return app
 
 
