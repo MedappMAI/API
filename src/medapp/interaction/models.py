@@ -2,11 +2,15 @@ from sqlmodel import Field, SQLModel
 
 
 class Interaction(SQLModel, table=True):
+    """Запись справочника о взаимодействии объектов."""
+
     __tablename__ = "interactions"
 
-    id: int | None = Field(default=None, primary_key=True)
-    comment: str
-    level: str
+    id: int | None = Field(
+        default=None, primary_key=True, description="Идентификатор взаимодействия."
+    )
+    comment: str = Field(description="Комментарий к взаимодействию.")
+    level: str = Field(description="Уровень значимости взаимодействия.")
 
 
 class InteractionObject(SQLModel, table=True):
