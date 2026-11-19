@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from medapp import __version__
 from medapp.config import get_settings
+from medapp.database import router as database
 from medapp.db import create_db_and_tables
 from medapp.interaction import router as interaction
 from medapp.object import router as object
@@ -24,6 +25,7 @@ def configure_routers() -> APIRouter:
     api_router = APIRouter()
     api_router.include_router(object.router)
     api_router.include_router(interaction.router)
+    api_router.include_router(database.router)
     return api_router
 
 
